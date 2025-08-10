@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Mineralz Evolution — Resource Calculator</title>
+    <style>
+      /* --- Starcraft 2 style-ish UI (dark, glass panels, beveled edges) --- */
+      :root {
+        --bg: #06121a;
+        --panel: #0f2734;
+        --panel-2: #122a38;
+        --accent: #ffb84d;
+        --muted: #9fb2bf;
+        --glass: rgba(255, 255, 255, 0.04);
+        --blue: #0dd3e3;
+        --green: #32bf23;
+        --purple: #ae0ce3;
+        --red: #e30b0b;
+        --radius: 10px;
+        --glass-border: rgba(255, 255, 255, 0.06);
+        --mono: "Segoe UI Mono", "Roboto Mono", monospace;
+      }
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto,
+          "Helvetica Neue", Arial;
+        color: var(--muted);
+        background: linear-gradient(180deg, #03131a 0%, #051924 60%);
+        -webkit-font-smoothing: antialiased;
+      }
+      .wrap {
+        max-width: 1100px;
+        margin: 28px auto;
+        padding: 22px;
+        display: grid;
+        grid-template-columns: 420px 1fr;
+        gap: 20px;
+      }
+
+      header {
+        grid-column: 1/-1;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin-bottom: 6px;
+      }
+      .logo {
+        width: 56px;
+        height: 56px;
+        background: linear-gradient(135deg, #091a24, #17313b);
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 4px 18px rgba(3, 6, 10, 0.7),
+          inset 0 -2px 6px rgba(255, 255, 255, 0.02);
+        border: 1px solid rgba(255, 255, 255, 0.04);
+      }
+      .logo svg {
+        width: 40px;
+        height: 40px;
+      }
+      h1 {
+        font-size: 18px;
+        margin: 0;
+        color: var(--accent);
+        letter-spacing: 0.6px;
+      }
+      p.subtitle {
+        margin: 0;
+        font-size: 13px;
+        color: var(--muted);
+      }
+
+      /* Panel */
+      .panel {
+        background: linear-gradient(180deg, var(--panel), var(--panel-2));
+        padding: 14px;
+        border-radius: var(--radius);
+        box-shadow: 0 6px 30px rgba(2, 6, 10, 0.6);
+        border: 1px solid var(--glass-border);
+      }
+
+      /* Building selector */
+      .buildings {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .building-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 8px;
+        border-radius: 8px;
+        background: linear-gradient(
+          180deg,
+          rgba(255, 255, 255, 0.01),
+          transparent
+        );
+        border: 1px solid rgba(255, 255, 255, 0.02);
+      }
+      .b-icon {
+        width: 61px;
+        height: 61px;
+        border-radius: 6px;
+        background: rgba(0, 0, 0, 0.15);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .b-info {
+        flex: 1;
+      }
+      .b-info b {
+        display: block;
+        color: #fff;
+      }
+      .counter {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .counter button {
+        background: transparent;
+        border: 1px solid rgba(255, 255, 255, 0.04);
+        color: var(--muted);
+        padding: 6px 8px;
+        border-radius: 6px;
+        cursor: pointer;
+      }
+      .counter input {
+        width: 56px;
+        text-align: center;
+        background: transparent;
+        border: 1px solid rgba(255, 255, 255, 0.03);
+        padding: 6px;
+        border-radius: 6px;
+        color: #fff;
+      }
+      .small {
+        font-size: 12px;
+        color: var(--muted);
+      }
+
+      /* Controls */
+      .controls {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        margin-top: 8px;
+      }
+      select,
+      input[type="range"] {
+        appearance: none;
+        background: transparent;
+        border: 1px solid rgba(255, 255, 255, 0.04);
+        color: var(--muted);
+        padding: 8px;
+        border-radius: 8px;
+      }
+      .btn {
+        background: linear-gradient(180deg, var(--accent), #e89b34);
+        padding: 8px 12px;
+        border-radius: 8px;
+        color: #092126;
+        font-weight: 700;
+        border: none;
+        cursor: pointer;
+      }
+
+      /* Results */
+      .results-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 12px;
+        margin-top: 10px;
+      }
+      .res-card {
+        padding: 12px;
+        border-radius: 8px;
+        background: linear-gradient(
+          180deg,
+          rgba(255, 255, 255, 0.015),
+          transparent
+        );
+        border: 1px solid rgba(255, 255, 255, 0.02);
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+      }
+      .res-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        width: 100%;
+      }
+      .res-name {
+        font-weight: 700;
+      }
+
+      /* Breakdown table */
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 12px;
+      }
+      th,
+      td {
+        padding: 8px;
+        text-align: left;
+        border-bottom: 1px dashed rgba(255, 255, 255, 0.03);
+      }
+      th.level {
+        width: 90px;
+      }
+
+      /* footer tiny */
+      .muted {
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      /* resource badges */
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 10px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.02);
+        border: 1px solid rgba(255, 255, 255, 0.03);
+      }
+      .dot {
+        width: 12px;
+        height: 12px;
+        border-radius: 3px;
+      }
+
+      /* responsive */
+      @media (max-width: 920px) {
+        .wrap {
+          grid-template-columns: 1fr;
+          padding: 12px;
+        }
+        .logo {
+          width: 48px;
+          height: 48px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <div class="logo" aria-hidden>
+          <!-- stylized mineralz icon -->
+          <svg
+            viewBox="0 0 64 64"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <rect x="4" y="4" width="56" height="56" rx="8" fill="url(#g)" />
+            <defs>
+              <linearGradient id="g" x1="0" x2="1">
+                <stop offset="0" stop-color="#083042" />
+                <stop offset="1" stop-color="#133a48" />
+              </linearGradient>
+            </defs>
+            <g transform="translate(8,8)">
+              <path
+                d="M12 4 L24 0 L36 4 L44 20 L36 36 L24 40 L12 36 L4 20 Z"
+                fill="#0cc5ff"
+                opacity="0.9"
+              />
+            </g>
+          </svg>
+        </div>
+        <div>
+          <h1>Mineralz Evolution — Resource Calculator</h1>
+          <p class="subtitle">
+            Calculate resource costs of buildings in Starcraft II: Mineralz
+            Evolution
+          </p>
+        </div>
+      </header>
+
+      <!-- left: building selector -->
+      <section class="panel">
+        <h3 style="color: var(--accent); margin: 0 0 8px 0">Buildings</h3>
+        <div class="buildings" id="buildings"></div>
+
+        <div class="controls">
+          <div style="flex: 1">
+            <label
+              ><input type="checkbox" id="addBaseCosts" /> Include base
+              costs</label
+            >
+          </div>
+          <button class="btn" id="resetBtn">Reset</button>
+        </div>
+      </section>
+
+      <!-- right: results -->
+      <section class="panel">
+        <h3 style="color: var(--accent); margin: 12px 0 6px 0">Cost</h3>
+        <div>
+          The table below shows the cost of the selected buildings at each level
+        </div>
+
+        <div style="margin-top: 10px">
+          <table id="breakdownTable">
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <script>
+      const BUILDINGS = [
+        {
+          id: "crystal",
+          name: "Crystal",
+          icon: "images/crystal.png",
+          costs: {
+            1: { blue: 25, green: 0, purple: 0, red: 0 },
+            2: { blue: 50, green: 0, purple: 0, red: 0 },
+            3: { blue: 175, green: 0, purple: 0, red: 0 },
+            4: { blue: 625, green: 0, purple: 0, red: 0 },
+            5: { blue: 2625, green: 0, purple: 0, red: 0 },
+            6: { blue: 9000, green: 0, purple: 0, red: 0 },
+            7: { blue: 31250, green: 0, purple: 0, red: 0 },
+          },
+        },
+        {
+          id: "healer",
+          name: "Healer",
+          icon: "images/healer.png",
+          costs: {
+            1: { blue: 15, green: 25, purple: 0, red: 0 },
+            2: { blue: 30, green: 50, purple: 0, red: 0 },
+            3: { blue: 105, green: 175, purple: 0, red: 0 },
+            4: { blue: 375, green: 625, purple: 0, red: 0 },
+            5: { blue: 1575, green: 2625, purple: 0, red: 0 },
+            6: { blue: 5400, green: 9000, purple: 0, red: 0 },
+            7: { blue: 18750, green: 31250, purple: 0, red: 0 },
+          },
+        },
+        {
+          id: "obelisk",
+          name: "Obelisk",
+          icon: "images/obelisk.png",
+          costs: {
+            1: { blue: 25, green: 0, purple: 15, red: 0 },
+            2: { blue: 50, green: 0, purple: 30, red: 0 },
+            3: { blue: 175, green: 0, purple: 105, red: 0 },
+            4: { blue: 625, green: 0, purple: 375, red: 0 },
+            5: { blue: 2625, green: 0, purple: 1575, red: 0 },
+            6: { blue: 9000, green: 0, purple: 5400, red: 0 },
+            7: { blue: 31250, green: 0, purple: 18750, red: 0 },
+          },
+        },
+        {
+          id: "generator",
+          name: "Generator",
+          icon: "images/generator.png",
+          costs: {
+            1: { blue: 0, green: 0, purple: 0, red: 25 },
+            2: { blue: 0, green: 0, purple: 0, red: 50 },
+            3: { blue: 0, green: 0, purple: 0, red: 175 },
+            4: { blue: 0, green: 0, purple: 0, red: 625 },
+            5: { blue: 0, green: 0, purple: 0, red: 2625 },
+            6: { blue: 0, green: 0, purple: 0, red: 9000 },
+            7: { blue: 0, green: 0, purple: 0, red: 31250 },
+          },
+        },
+        {
+          id: "refinery",
+          name: "Refinery",
+          icon: "images/refinery.png",
+          costs: {
+            1: { blue: 25, green: 25, purple: 25, red: 25 },
+            2: { blue: 0, green: 0, purple: 0, red: 0 },
+            3: { blue: 50, green: 50, purple: 50, red: 50 },
+            4: { blue: 100, green: 100, purple: 100, red: 100 },
+            5: { blue: 500, green: 500, purple: 500, red: 500 },
+            6: { blue: 1000, green: 1000, purple: 1000, red: 1000 },
+            7: { blue: 0, green: 0, purple: 0, red: 0 },
+          },
+        },
+        {
+          id: "shrine",
+          name: "Shrine",
+          icon: "images/shrine.png",
+          costs: {
+            1: { blue: 25, green: 0, purple: 0, red: 15 },
+            2: { blue: 50, green: 0, purple: 0, red: 30 },
+            3: { blue: 175, green: 0, purple: 0, red: 105 },
+            4: { blue: 625, green: 0, purple: 0, red: 375 },
+            5: { blue: 2625, green: 0, purple: 0, red: 1575 },
+            6: { blue: 9000, green: 0, purple: 0, red: 5400 },
+            7: { blue: 31250, green: 0, purple: 0, red: 18750 },
+          },
+        },
+        {
+          id: "photon",
+          name: "Photon Cannon",
+          icon: "images/photon-cannon.png",
+          costs: {
+            1: { blue: 0, green: 0, purple: 25, red: 0 },
+            2: { blue: 0, green: 0, purple: 50, red: 0 },
+            3: { blue: 0, green: 0, purple: 175, red: 0 },
+            4: { blue: 0, green: 0, purple: 625, red: 0 },
+            5: { blue: 0, green: 0, purple: 2625, red: 0 },
+            6: { blue: 0, green: 0, purple: 9000, red: 0 },
+            7: { blue: 0, green: 0, purple: 31250, red: 0 },
+          },
+        },
+        {
+          id: "timewarper",
+          name: "Time Warper",
+          icon: "images/time-warper.png",
+          costs: {
+            1: { blue: 25, green: 15, purple: 15, red: 0 },
+            2: { blue: 50, green: 30, purple: 30, red: 0 },
+            3: { blue: 175, green: 105, purple: 105, red: 0 },
+            4: { blue: 625, green: 375, purple: 375, red: 0 },
+            5: { blue: 2625, green: 1575, purple: 1575, red: 0 },
+            6: { blue: 9000, green: 5400, purple: 5400, red: 0 },
+            7: { blue: 31250, green: 18750, purple: 18750, red: 0 },
+          },
+        },
+        {
+          id: "robotic",
+          name: "Robotic Cannon",
+          icon: "images/robotic-cannon.png",
+          costs: {
+            1: { blue: 0, green: 0, purple: 25, red: 0 },
+            2: { blue: 0, green: 0, purple: 50, red: 0 },
+            3: { blue: 0, green: 0, purple: 175, red: 0 },
+            4: { blue: 0, green: 0, purple: 625, red: 0 },
+            5: { blue: 0, green: 0, purple: 2625, red: 0 },
+            6: { blue: 0, green: 0, purple: 9000, red: 0 },
+            7: { blue: 0, green: 0, purple: 31250, red: 0 },
+          },
+        },
+        {
+          id: "base",
+          name: "Base",
+          icon: "images/base.png",
+          costs: {
+            1: { blue: 10, green: 10, purple: 10, red: 10 },
+            2: { blue: 20, green: 20, purple: 20, red: 20 },
+            3: { blue: 80, green: 80, purple: 80, red: 80 },
+            4: { blue: 400, green: 400, purple: 400, red: 400 },
+            5: { blue: 2000, green: 2000, purple: 2000, red: 2000 },
+            6: { blue: 5000, green: 5000, purple: 5000, red: 5000 },
+            7: { blue: 25000, green: 25000, purple: 25000, red: 25000 },
+          },
+        },
+      ];
+
+      const RESOURCES = [
+        { id: "blue", icon: "images/blue.png" },
+        { id: "green", icon: "images/green.png" },
+        { id: "purple", icon: "images/purple.png" },
+        { id: "red", icon: "images/red.png" },
+      ];
+
+      // --- UI bootstrap ---
+      const buildingsEl = document.getElementById("buildings");
+      const breakdownTbody = document.querySelector("#breakdownTable tbody");
+      const resetBtn = document.getElementById("resetBtn");
+      const addBaseCosts = document.getElementById("addBaseCosts");
+
+      let state = { counts: {} };
+      BUILDINGS.forEach((b) => (state.counts[b.id] = 0));
+
+      function saveState() {
+        localStorage.setItem("state", JSON.stringify(state));
+      }
+
+      function loadState() {
+        const cachedState = localStorage.getItem("state");
+        if (cachedState) {
+          state = JSON.parse(cachedState);
+          addBaseCosts.checked = state.addBaseCosts;
+        }
+      }
+
+      function renderBuildings() {
+        buildingsEl.innerHTML = "";
+        BUILDINGS.forEach((b) => {
+          if (b.id === "base") {
+            return;
+          }
+
+          const row = document.createElement("div");
+          row.className = "building-row";
+          const icon = document.createElement("img");
+          icon.className = "b-icon";
+          icon.src = b.icon;
+          const info = document.createElement("div");
+          info.className = "b-info";
+          info.innerHTML = `<b>${b.name}</b>`;
+          const ctr = document.createElement("div");
+          ctr.className = "counter";
+          const minus = document.createElement("button");
+          minus.textContent = "−";
+          minus.title = "Decrease";
+          const input = document.createElement("input");
+          input.type = "number";
+          input.min = 0;
+          input.value = state.counts[b.id];
+          input.dataset.id = b.id;
+          const plus = document.createElement("button");
+          plus.textContent = "+";
+          plus.title = "Increase";
+          minus.addEventListener("click", () => {
+            state.counts[b.id] = Math.max(0, state.counts[b.id] - 1);
+            input.value = state.counts[b.id];
+            saveState();
+            calculate();
+          });
+          plus.addEventListener("click", () => {
+            state.counts[b.id] = state.counts[b.id] + 1;
+            input.value = state.counts[b.id];
+            saveState();
+            calculate();
+          });
+          input.addEventListener("change", (e) => {
+            const id = e.target.dataset.id;
+            const v = Math.max(0, Math.floor(Number(e.target.value) || 0));
+            state.counts[id] = v;
+            e.target.value = v;
+            saveState();
+            calculate();
+          });
+          ctr.appendChild(minus);
+          ctr.appendChild(input);
+          ctr.appendChild(plus);
+          row.appendChild(icon);
+          row.appendChild(info);
+          row.appendChild(ctr);
+          buildingsEl.appendChild(row);
+        });
+      }
+
+      function sumCostsAtLevel(level) {
+        const totals = { blue: 0, green: 0, purple: 0, red: 0 };
+        BUILDINGS.forEach((b) => {
+          const count = state.counts[b.id] || 0;
+          const cost = b.costs[level] || {
+            blue: 0,
+            green: 0,
+            purple: 0,
+            red: 0,
+          };
+          totals.blue += cost.blue * count;
+          totals.green += cost.green * count;
+          totals.purple += cost.purple * count;
+          totals.red += cost.red * count;
+        });
+
+        if (addBaseCosts.checked) {
+          const cost = BUILDINGS.find((b) => b.id === "base").costs[level] || {
+            blue: 0,
+            green: 0,
+            purple: 0,
+            red: 0,
+          };
+          totals.blue += cost.blue;
+          totals.green += cost.green;
+          totals.purple += cost.purple;
+          totals.red += cost.red;
+        }
+
+        return totals;
+      }
+
+      function nice(n) {
+        return n.toLocaleString();
+      }
+
+      function calculate() {
+        const maxLevel = 7;
+        const colors = {
+          blue: "var(--blue)",
+          green: "var(--green)",
+          purple: "var(--purple)",
+          red: "var(--red)",
+        };
+
+        const perLevel = {};
+        for (let lvl = 1; lvl <= maxLevel; lvl++) {
+          perLevel[lvl] = sumCostsAtLevel(lvl);
+        }
+
+        breakdownTbody.innerHTML = "";
+        for (let lvl = 1; lvl <= maxLevel; lvl++) {
+          const tr = document.createElement("tr");
+          const td0 = document.createElement("td");
+          td0.className = "level";
+          td0.innerHTML = `<strong>Level ${lvl}</strong>`;
+          tr.appendChild(td0);
+
+          RESOURCES.forEach((res) => {
+            const td = document.createElement("td");
+            td.innerHTML = `<div class="res-row" style="color:var(--${
+              res.id
+            })"><div class="res-name"><img src="${
+              res.icon
+            }" alt="" role="presentation" /></div><div style="font-weight:700">${nice(
+              perLevel[lvl][res.id]
+            )}</div></div>`;
+            tr.appendChild(td);
+          });
+
+          breakdownTbody.appendChild(tr);
+        }
+      }
+
+      addBaseCosts.addEventListener("change", () => {
+        state.addBaseCosts = addBaseCosts.checked;
+
+        saveState();
+        calculate();
+      });
+      resetBtn.addEventListener("click", () => {
+        BUILDINGS.forEach((b) => (state.counts[b.id] = 0));
+        renderBuildings();
+        saveState();
+        calculate();
+      });
+
+      loadState();
+      renderBuildings();
+      calculate();
+
+      window.MINER = { BUILDINGS, state, calculate };
+    </script>
+  </body>
+</html>
